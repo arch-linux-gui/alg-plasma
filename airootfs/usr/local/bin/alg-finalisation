@@ -34,7 +34,8 @@ rm -f /home/liveuser/Desktop/calamares.desktop
 # Copy skel/.config in /root
 cp -r /etc/skel/.config /root/
 
-# Sync pacman databases
-pacman -Syy --noconfirm
+# No 'pacman -Syy' here: the installed packages match the sync databases
+# copied from the ISO, and refreshing them without upgrading would leave a
+# partial upgrade. Updates go through a full 'pacman -Syu'.
 
 rm -f /usr/local/bin/{alg-finalisation,livecd-sound,Installation_guide}
