@@ -10,6 +10,21 @@ rm -vf /etc/sddm.conf.d/autologin.conf
 rm -vf /etc/polkit-1/rules.d/49-nopasswd_global.rules
 rm -vf /root/{.automated_script.sh,.zlogin}
 
+# Replace the live ISO's keyring (tmpfs, rebuilt on every boot by
+# pacman-init.service) with a persistent one on disk
+systemctl disable pacman-init.service etc-pacman.d-gnupg.mount \
+    || echo "alg-finalisation: could not disable the live keyring units"
+rm -vf /etc/systemd/system/{pacman-init.service,etc-pacman.d-gnupg.mount} \
+    /etc/systemd/system/multi-user.target.wants/{pacman-init.service,etc-pacman.d-gnupg.mount}
+if pacman-key --init && pacman-key --populate; then
+    echo "alg-finalisation: pacman keyring initialised"
+else
+    echo "alg-finalisation: pacman keyring setup failed, run 'pacman-key --init && pacman-key --populate' as root"
+fi
+# Stop the gpg-agent/dirmngr started by pacman-key so the target can be unmounted
+gpgconf --homedir /etc/pacman.d/gnupg --kill all \
+    || echo "alg-finalisation: could not stop gpg-agent for /etc/pacman.d/gnupg"
+
 sed -i 's/GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="ALG"/' /etc/default/grub
 sed -i 's/${GRUB_DISTRIBUTOR} Linux/${GRUB_DISTRIBUTOR}/' /etc/grub.d/10_linux
 
