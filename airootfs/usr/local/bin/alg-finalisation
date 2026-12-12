@@ -37,8 +37,9 @@ cp -r /etc/skel/.config /root/
 # ---- Hardware-specific package cleanup -------------------------------------
 # The ISO ships both vendors' CPU microcode and the NVIDIA driver (nvidia-open)
 # so the live session works everywhere. On the installed system keep only what
-# this machine can use. Nothing here may fail the installation: every step
-# logs and carries on.
+# this machine can use and, for NVIDIA, what the user picked in the live
+# boot menu. Nothing here may fail the installation: every step logs and
+# carries on.
 #
 # /proc and /sys are the real machine's here: Calamares' mount module mounts
 # proc and sysfs into the target (extraMounts in mount.conf) before this
@@ -138,6 +139,57 @@ alg_nvidia_supported() {
     return "$rc"
 }
 
+# Print the value of the last driver= parameter on a kernel command line, or
+# nothing. ALG's live boot menu entries (GRUB grub.cfg, systemd-boot
+# loader/entries, syslinux archiso_sys-linux.cfg) set driver=free on the
+# open-source entry and driver=nonfree on the NVIDIA one; PXE, loopback.cfg
+# and hand-edited command lines don't set it.
+# Argument: the command line file (/proc/cmdline is the live session's here).
+alg_boot_driver() {
+    local f=${1:-/proc/cmdline} param driver=""
+    local -a params=()
+    if [[ -r $f ]]; then
+        read -r -a params <"$f"
+    fi
+    for param in "${params[@]}"; do
+        if [[ $param == driver=* ]]; then
+            driver=${param#driver=}
+        fi
+    done
+    if [[ -n $driver ]]; then
+        printf '%s\n' "$driver"
+    fi
+    return 0
+}
+
+# Succeed if the NVIDIA driver should stay on the installed system, fail if
+# it should be removed. driver=free (the open-source boot entry): remove it.
+# driver=nonfree (the NVIDIA entry): keep it if alg_nvidia_supported finds a
+# GPU nvidia-open supports. Anything else: the boot choice is unknown, decide
+# by the hardware alone, as for driver=nonfree.
+# Arguments: kernel command line file, then alg_nvidia_supported's arguments.
+alg_keep_nvidia() {
+    local cmdline=$1 driver
+    shift
+    driver=$(alg_boot_driver "$cmdline")
+    case $driver in
+        free)
+            echo "alg-finalisation: the live session was booted with open-source graphics drivers (driver=free), not keeping the NVIDIA driver"
+            return 1
+            ;;
+        nonfree)
+            echo "alg-finalisation: the live session was booted with the NVIDIA driver (driver=nonfree), keeping it if the GPU supports it"
+            ;;
+        "")
+            echo "alg-finalisation: boot menu choice unknown (no driver= on the kernel command line), deciding by the hardware"
+            ;;
+        *)
+            echo "alg-finalisation: boot menu choice unknown (driver=${driver} on the kernel command line), deciding by the hardware"
+            ;;
+    esac
+    alg_nvidia_supported "$@"
+}
+
 alg_ucode_remove=()
 alg_nvidia_remove=()
 
@@ -162,9 +214,12 @@ else
     echo "alg-finalisation: ${alg_vendor} CPU, ${alg_other_ucode} is not installed"
 fi
 
-# NVIDIA: keep the driver only for a GPU that nvidia-open supports. Older
-# NVIDIA GPUs then get nouveau (nvidia-utils blacklists it, so removing it
-# matters); archer's "Hardware and Drivers" page can install a legacy driver.
+# NVIDIA: follow the graphics choice made in the live ISO's boot menu. The
+# open-source entry removes the driver even for a supported GPU (the user
+# chose nouveau); the NVIDIA entry keeps it only for a GPU that nvidia-open
+# supports. Older NVIDIA GPUs then get nouveau (nvidia-utils blacklists it, so
+# removing it matters); archer's "Hardware and Drivers" page can install the
+# current or a legacy driver later.
 for alg_pkg in nvidia-settings lib32-nvidia-utils nvidia-utils nvidia-open; do
     if pacman -Qq "$alg_pkg" &>/dev/null; then
         alg_nvidia_remove+=("$alg_pkg")
@@ -173,11 +228,11 @@ done
 if ((${#alg_nvidia_remove[@]})); then
     alg_kver=$(alg_target_kver) \
         || echo "alg-finalisation: no kernel with pkgbase 'linux' in /usr/lib/modules"
-    if alg_nvidia_supported /sys/bus/pci/devices "$alg_kver"; then
+    if alg_keep_nvidia /proc/cmdline /sys/bus/pci/devices "$alg_kver"; then
         echo "alg-finalisation: keeping the NVIDIA driver"
         alg_nvidia_remove=()
     else
-        echo "alg-finalisation: no NVIDIA GPU that nvidia-open supports, will remove ${alg_nvidia_remove[*]}"
+        echo "alg-finalisation: will remove ${alg_nvidia_remove[*]}"
     fi
 fi
 
