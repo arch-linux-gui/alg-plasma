@@ -25,6 +25,43 @@ fi
 gpgconf --homedir /etc/pacman.d/gnupg --kill all \
     || echo "alg-finalisation: could not stop gpg-agent for /etc/pacman.d/gnupg"
 
+# Live-session services from archiso's releng profile. sshd (remote installs
+# and rescue) and cloud-init (automated installs) stay on the live ISO, but
+# unpackfs copied their enablement here, and an installed desktop shouldn't
+# run an SSH server that accepts passwords, or cloud-init. The packages stay
+# installed: to use SSH on this system, run 'systemctl enable --now sshd' as
+# root.
+systemctl disable sshd.service \
+    || echo "alg-finalisation: could not disable sshd.service"
+rm -vf /etc/systemd/system/multi-user.target.wants/sshd.service
+# The live session's sshd drop-in allows root login with a password; without
+# it sshd uses Arch's defaults (no root password login) if the user enables it
+rm -vf /etc/ssh/sshd_config.d/10-archiso.conf
+# The profile links the cloud-init units even when the package isn't on the
+# ISO (it is commented out in packages.x86_64), so only ask systemctl about
+# them if it is installed, and remove the links either way
+if pacman -Qq cloud-init &>/dev/null; then
+    systemctl disable cloud-init-main.service cloud-init-local.service cloud-init-network.service \
+        cloud-config.service cloud-final.service \
+        || echo "alg-finalisation: could not disable the cloud-init units"
+fi
+rm -vf /etc/systemd/system/cloud-init.target.wants/{cloud-init-main,cloud-init-local,cloud-init-network,cloud-config,cloud-final}.service
+rmdir --ignore-fail-on-non-empty /etc/systemd/system/cloud-init.target.wants 2>/dev/null || true
+# cloud-init's own off switch: its generator then doesn't start it at boot,
+# even if a package or the user re-enables the units
+if mkdir -p /etc/cloud && touch /etc/cloud/cloud-init.disabled; then
+    echo "alg-finalisation: cloud-init disabled"
+else
+    echo "alg-finalisation: could not create /etc/cloud/cloud-init.disabled"
+fi
+# The live accessibility services run /usr/local/bin/livecd-sound, which is
+# deleted at the end of this script, so they can only fail here
+systemctl disable livecd-talk.service livecd-alsa-unmuter.service \
+    || echo "alg-finalisation: could not disable the live accessibility units"
+rm -vf /etc/systemd/system/{livecd-talk.service,livecd-alsa-unmuter.service} \
+    /etc/systemd/system/multi-user.target.wants/livecd-talk.service \
+    /etc/systemd/system/sound.target.wants/livecd-alsa-unmuter.service
+
 sed -i 's/GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="ALG"/' /etc/default/grub
 sed -i 's/${GRUB_DISTRIBUTOR} Linux/${GRUB_DISTRIBUTOR}/' /etc/grub.d/10_linux
 
