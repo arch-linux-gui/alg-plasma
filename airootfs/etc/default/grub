@@ -59,3 +59,8 @@ GRUB_BACKGROUND="/usr/share/wallpapers/real-wood/background.png"
 
 #New GRUB update disables OS prober by default. We don't want that.
 GRUB_DISABLE_OS_PROBER=false
+
+# Don't add an "(EFI BootNext)" entry for every firmware boot option
+# (grub 2.16's /etc/grub.d/31_efi_bootnext). Other installed systems are
+# still found by os-prober above.
+GRUB_DISABLE_BOOTNEXT=true
