@@ -148,7 +148,6 @@ os-prober
 
 #Browser
 firefox
-alg-firefox-settings
 
 #Office
 okular
