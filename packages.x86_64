@@ -5,16 +5,16 @@ amd-ucode
 arch-install-scripts
 b43-fwcutter
 base
+gcc-libs
 bcachefs-tools
 bind
-broadcom-wl
+broadcom-wl-dkms
 btrfs-progs
 clonezilla
 #cloud-init
 cryptsetup
 darkhttpd
 ddrescue
-dhclient
 dhcpcd
 diffutils
 dmraid
@@ -36,11 +36,9 @@ grml-zsh-config
 hdparm
 intel-ucode
 irssi
-iwd
 jfsutils
 lftp
 linux
-linux-atm
 linux-firmware
 linux-firmware-marvell
 livecd-sounds
@@ -54,6 +52,7 @@ memtest86+
 mkinitcpio
 mkinitcpio-archiso
 mkinitcpio-nfs-utils
+mmc-utils
 modemmanager
 mtools
 nano
@@ -62,7 +61,7 @@ ndisc6
 nfs-utils
 nilfs-utils
 nmap
-ntfs-3g
+ntfsprogs
 nvme-cli
 openconnect
 openssh
@@ -74,9 +73,9 @@ pv
 ppp
 pptpclient
 qemu-guest-agent
+spice-vdagent
 reflector
 #reiserfsprogs
-rp-pppoe
 rsync
 sdparm
 sg3_utils
@@ -98,6 +97,7 @@ wireless-regdb
 wireless_tools
 wpa_supplicant
 wvdial
+xdg-utils
 xfsprogs
 xl2tpd
 zsh
@@ -119,8 +119,8 @@ plasma-meta
 alg-plasma-settings
 
 #ALG Apps
-alg-welcome
-alg-app-store
+archer
+explorer
 alg-fastfetch-config
 alg-hooks
 
