@@ -5,6 +5,7 @@ amd-ucode
 arch-install-scripts
 b43-fwcutter
 base
+gcc-libs
 bcachefs-tools
 bind
 broadcom-wl-dkms
